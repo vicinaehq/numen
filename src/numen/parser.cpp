@@ -550,7 +550,7 @@ std::optional<ParsedTime> Parser::parseTime(bool afterDate) {
           return std::nullopt;
         }
         m_lexer.next();
-        if (pm) time.hours = time.hours.value_or(std::chrono::hours{0}) + std::chrono::hours{12};
+        time.hours = std::chrono::hours{time.hours->count() % 12 + (pm ? 12 : 0)};
       }
     }
     return time;
