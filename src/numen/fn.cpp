@@ -188,7 +188,7 @@ constexpr UnaryDef UNARY_FUNCTIONS[] = {
     {"exp",       [](double x) { return std::exp(x); }},
     {"exp2",      [](double x) { return std::exp2(x); }},
     {"expm1",     [](double x) { return std::expm1(x); }},
-    {"ln",        [](double x) { return std::log(x); }},
+    {"ln",        [](double x) { return std::log(x); }}, // log(n) IS the natural logarithm, which is confusing.
     {"log2",      [](double x) { return std::log2(x); }},
     {"log10",     [](double x) { return std::log10(x); }},
     {"log1p",     [](double x) { return std::log1p(x); }},
@@ -260,7 +260,11 @@ FunctionDatabase makeBuiltin() {
   db.add("log", [](const FunctionCtx &ctx) {
     ctx.expectArgs(1, 2);
     const auto &x = plain(ctx, 0);
-    if (ctx.args.size() == 1) return output(ctx, std::log(x.n.toDouble()), x, UnitPolicy::Forbid);
+    if (ctx.args.size() == 1) {
+      // NOTE: std::log is the natural logarithm which is generally not what most people expect.
+      // So "log" without any argument is assumed to be base 10 here.
+      return output(ctx, std::log(x.n.toDouble()) / std::log(10), x, UnitPolicy::Forbid);
+    }
     const auto &base = plain(ctx, 1);
     return output(ctx, std::log(x.n.toDouble()) / std::log(base.n.toDouble()), x, UnitPolicy::Forbid);
   });

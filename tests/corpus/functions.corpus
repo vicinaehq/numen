@@ -19,7 +19,10 @@ exp2(3)                     => 8
 expm1(0)                    => 0
 ln(e)                       => 1
 ln(1)                       => 0
-log(e)                      => 1
+# log without explicit base is assumed to be base 10
+log(10)                     => 1
+log(100)                    => 2
+log(10^8)                   => 8
 log(8, 2)                   => 3
 log(1000, 10)               => 3
 log2(8)                     => 3
