@@ -45,6 +45,28 @@ TEST_CASE("time anchors should parse as dates or instants") {
   test::assertExpr("yesterday", "2026-01-17 00:00:00 (Etc/UTC)", config);
 }
 
+TEST_CASE("12-hour clocks normalize midnight and noon", "[datetime][meridiem]") {
+  auto config = configAt({2026y, January, 18d});
+  config.parseOptions.strict = true;
+
+  test::assertExpr("12am", "2026-01-18 00:00:00 (Etc/UTC)", config);
+  test::assertExpr("12 am", "2026-01-18 00:00:00 (Etc/UTC)", config);
+  test::assertExpr("12:30am", "2026-01-18 00:30:00 (Etc/UTC)", config);
+  test::assertExpr("12:30:45 AM", "2026-01-18 00:30:45 (Etc/UTC)", config);
+  test::assertExpr("12pm", "2026-01-18 12:00:00 (Etc/UTC)", config);
+  test::assertExpr("12 PM", "2026-01-18 12:00:00 (Etc/UTC)", config);
+  test::assertExpr("12:30pm", "2026-01-18 12:30:00 (Etc/UTC)", config);
+  test::assertExpr("12:30:45 PM", "2026-01-18 12:30:45 (Etc/UTC)", config);
+  test::assertExpr("11am", "2026-01-18 11:00:00 (Etc/UTC)", config);
+  test::assertExpr("1pm", "2026-01-18 13:00:00 (Etc/UTC)", config);
+  test::assertExpr("11pm", "2026-01-18 23:00:00 (Etc/UTC)", config);
+  test::assertExpr("00:00", "2026-01-18 00:00:00 (Etc/UTC)", config);
+  test::assertExpr("12:00", "2026-01-18 12:00:00 (Etc/UTC)", config);
+  test::assertExpr("tomorrow at 12am", "2026-01-19 00:00:00 (Etc/UTC)", config);
+  test::assertExpr("tomorrow at 12pm", "2026-01-19 12:00:00 (Etc/UTC)", config);
+  test::assertExpr("12am Melbourne to UTC", "2026-01-17 13:00:00 (Etc/UTC)", config);
+}
+
 TEST_CASE("day rounding uses the local timezone, not UTC") {
   auto config = configAt({2026y, January, 18d});
   config.timezone = test::zone("Europe/Moscow"); // UTC+3, no DST
