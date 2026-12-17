@@ -4,6 +4,13 @@ foo(1, 2)                   => !error Unknown function "foo"
 # inconvertible units
 1meter to s                 => !error
 1m to 150                   => !error
+30° to m                    => !error
+
+# trig takes angles, hyperbolic functions take plain numbers
+sin(5 m)                    => !error
+sinh(30°)                   => !error
+asin(30°)                   => !error
+asin(2)                     => !error
 
 # currency conversion without a rate provider
 1 usd to eur                => !error No conversion rate available for usd.

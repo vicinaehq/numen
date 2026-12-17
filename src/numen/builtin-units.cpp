@@ -1,6 +1,7 @@
 #include "builtin-units.hpp"
 #include <array>
 #include <chrono>
+#include <numbers>
 
 namespace {
 constexpr double toSeconds(auto d) { return std::chrono::duration<double>(d).count(); }
@@ -144,6 +145,10 @@ std::span<const UnitDef> units::builtins() {
     // frequency
     {.id = "hertz", .aliases = {"hz"},  .symbol = "Hz",  .factor = 1,        .dimension = dimensions::FREQUENCY, .family = families::SI, .prefixable = true},
     {.id = "rpm",   .aliases = {},      .symbol = "rpm", .factor = 1.0 / 60, .dimension = dimensions::FREQUENCY, .family = families::SI},
+
+    // angle: the radian is the base, a plain number is radians
+    {.id = "radian", .aliases = {"rad"},  .symbol = "rad", .factor = 1,                        .dimension = dimensions::ANGLE, .family = families::ANGLE},
+    {.id = "degree", .aliases = {"deg", "°"}, .symbol = "°", .factor = std::numbers::pi / 180, .dimension = dimensions::ANGLE, .family = families::ANGLE},
 
     // currency (rates come from the currency provider; identity only). decimals
     // are the ISO 4217 / CLDR minor units; crypto gets satoshi precision.

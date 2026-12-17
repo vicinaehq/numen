@@ -96,6 +96,7 @@ enum class UnitPolicy {
   Keep,    // abs(-3 m) is 3 m
   Discard, // sign(-3 m) is -1
   Forbid,  // sqrt(4 m) is an error
+  Angle,   // sin(30°) is 0.5: an angle converts to radians, a plain number is one
 };
 
 std::string describe(const Num &n) {
@@ -140,8 +141,41 @@ Computed output(const FunctionCtx &ctx, double v, const Num &like, UnitPolicy po
 double visible(const Num &n) { return n.isPercentage ? n.n.toDouble() * 100 : n.n.toDouble(); }
 double fromVisible(const Num &like, double v) { return like.isPercentage ? v / 100 : v; }
 
+// the argument of a trig function as radians: an angle unit converts through
+// its factor (the radian is the base), a plain number already is radians
+double radiansOf(const FunctionCtx &ctx, const Num &n) {
+  if (!n.unit) return n.n.toDouble();
+  if (!n.unit->resolved) {
+    throw std::runtime_error(std::format("{}: unknown unit \"{}\"", ctx.name, n.unit->raw));
+  }
+  if (n.unit->resolved->dimension() != dimensionOf(dimensions::ANGLE)) {
+    throw std::runtime_error(
+        std::format("{}: argument 1 must be an angle, got {}", ctx.name, describe(n)));
+  }
+  return n.n.toDouble() * n.unit->resolved->factor();
+}
+
+// inverse trig returns an angle, stamped in radians so it can convert onward
+// ("asin(0.5) to deg" is 30°)
+Computed angleOutput(const FunctionCtx &ctx, const Num &like, double radians) {
+  if (std::isnan(radians)) throw std::runtime_error(std::format("{}: result is undefined", ctx.name));
+  static const UnitDef radian{.id = "radian",
+                              .aliases = {"rad", "radian"},
+                              .symbol = "rad",
+                              .factor = 1,
+                              .dimension = dimensions::ANGLE,
+                              .family = families::ANGLE};
+  Num out{.n = Value{radians}, .format = like.format};
+  out.unit = Number::Unit{.raw = "rad", .resolved = soleUnit(radian)};
+  return Computed{.value = out};
+}
+
 Computed unary(const FunctionCtx &ctx, double (*fn)(double), UnitPolicy policy) {
   ctx.expectArgs(1);
+  if (policy == UnitPolicy::Angle) {
+    const auto &n = ctx.number(0);
+    return output(ctx, fn(radiansOf(ctx, n)), n, UnitPolicy::Discard);
+  }
   const auto &n = policy == UnitPolicy::Forbid ? plain(ctx, 0) : ctx.number(0);
 
   if (policy == UnitPolicy::Keep) return output(ctx, fromVisible(n, fn(visible(n))), n, policy);
@@ -172,6 +206,19 @@ struct UnaryDef {
   UnitPolicy policy = UnitPolicy::Forbid;
 };
 
+struct InverseTrigDef {
+  std::string_view name;
+  double (*fn)(double);
+};
+
+// clang-format off
+constexpr InverseTrigDef INVERSE_TRIG_FUNCTIONS[] = {
+    {"asin", [](double x) { return std::asin(x); }},
+    {"acos", [](double x) { return std::acos(x); }},
+    {"atan", [](double x) { return std::atan(x); }},
+};
+// clang-format on
+
 // clang-format off
 constexpr UnaryDef UNARY_FUNCTIONS[] = {
     // shape-preserving
@@ -193,13 +240,10 @@ constexpr UnaryDef UNARY_FUNCTIONS[] = {
     {"log10",     [](double x) { return std::log10(x); }},
     {"log1p",     [](double x) { return std::log1p(x); }},
 
-    // trigonometry, in radians
-    {"sin",       [](double x) { return std::sin(x); }},
-    {"cos",       [](double x) { return std::cos(x); }},
-    {"tan",       [](double x) { return std::tan(x); }},
-    {"asin",      [](double x) { return std::asin(x); }},
-    {"acos",      [](double x) { return std::acos(x); }},
-    {"atan",      [](double x) { return std::atan(x); }},
+    // trigonometry: a plain argument is radians, an angle unit converts
+    {"sin",       [](double x) { return std::sin(x); },  UnitPolicy::Angle},
+    {"cos",       [](double x) { return std::cos(x); },  UnitPolicy::Angle},
+    {"tan",       [](double x) { return std::tan(x); },  UnitPolicy::Angle},
     {"sinh",      [](double x) { return std::sinh(x); }},
     {"cosh",      [](double x) { return std::cosh(x); }},
     {"tanh",      [](double x) { return std::tanh(x); }},
@@ -250,6 +294,15 @@ FunctionDatabase makeBuiltin() {
     db.add(def.name, [def](const FunctionCtx &ctx) { return unary(ctx, def.fn, def.policy); });
   }
 
+  // inverse trigonometry takes a plain ratio and answers in radians
+  for (const auto &def : INVERSE_TRIG_FUNCTIONS) {
+    db.add(def.name, [def](const FunctionCtx &ctx) {
+      ctx.expectArgs(1);
+      const auto &x = plain(ctx, 0);
+      return angleOutput(ctx, x, def.fn(x.n.toDouble()));
+    });
+  }
+
   db.add("round", [](const FunctionCtx &ctx) {
     ctx.expectArgs(1, 2);
     const auto &n = ctx.number(0);
@@ -292,7 +345,7 @@ FunctionDatabase makeBuiltin() {
     ctx.expectArgs(2);
     const auto &y = plain(ctx, 0);
     const auto &x = plain(ctx, 1);
-    return output(ctx, std::atan2(y.n.toDouble(), x.n.toDouble()), y, UnitPolicy::Forbid);
+    return angleOutput(ctx, y, std::atan2(y.n.toDouble(), x.n.toDouble()));
   });
 
   db.add("fmod", [](const FunctionCtx &ctx) {

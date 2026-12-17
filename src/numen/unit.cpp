@@ -100,6 +100,7 @@ DimensionTraits traitsOf(std::string_view name) {
   if (name == dimensions::ENERGY) return {.signature = {.length = 2, .mass = 1, .time = -2}};
   if (name == dimensions::POWER) return {.signature = {.length = 2, .mass = 1, .time = -3}};
   if (name == dimensions::FREQUENCY) return {.signature = {.time = -1}};
+  if (name == dimensions::ANGLE) return {.signature = {.angle = 1}};
 
   if (name == dimensions::CURRENCY) {
     return {.signature = {.currency = 1}, .composition = Composition::RateOnly, .dynamicFactor = true};
@@ -119,6 +120,7 @@ Dimension CompoundUnit::dimension() const {
     d.currency = static_cast<std::int8_t>(d.currency + base.currency * term.exponent);
     d.data = static_cast<std::int8_t>(d.data + base.data * term.exponent);
     d.temperature = static_cast<std::int8_t>(d.temperature + base.temperature * term.exponent);
+    d.angle = static_cast<std::int8_t>(d.angle + base.angle * term.exponent);
   }
 
   return d;

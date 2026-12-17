@@ -31,17 +31,27 @@ log10 (1000)                => 3
 log1p(0)                    => 0
 log(0)                      => -inf
 
-# trigonometry, in radians
+# trigonometry: a plain argument is radians, an angle unit converts
 sin(0)                      => 0
 sin(pi/2)                   => 1
+sin(1)                      => 0.841471
 cos(0)                      => 1
 cos(pi)                     => -1
 tan(0)                      => 0
+sin(90°)                   => 1
+cos(30 deg)                 => 0.866025
+tan(45°)                    => 1
+sin(30° + 30°)              => 0.866025
+cos((pi/6) rad)             => 0.866025
+sin(0.523599 rad)           => 0.5
 asin(1) == pi/2             => true
-acos(1)                     => 0
-atan(1) * 4                 => 3.141593
-atan2(1, 1) * 4             => 3.141593
-atan2(0, -1)                => 3.141593
+acos(1)                     => 0rad
+asin(0.5)                   => 0.523599rad
+atan(1) * 4                 => 3.141593rad
+atan2(1, 1) * 4             => 3.141593rad
+atan2(0, -1)                => 3.141593rad
+asin(0.5) to deg            => 30°
+atan2(1, 1) to °            => 45°
 sinh(0)                     => 0
 cosh(0)                     => 1
 tanh(0)                     => 0

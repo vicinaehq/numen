@@ -306,6 +306,14 @@ usd150k                      => $150,000
 3000 rpm to Hz              => 50Hz
 1 khz to rpm                => 60,000rpm
 
+# angle: the radian is the base, degrees convert through pi/180
+30° to rad                  => 0.523599rad
+180 deg to rad              => 3.141593rad
+1 rad to deg                => 57.29578°
+90° + 1 rad                 => 2.570796rad
+90° + 90°                   => 180°
+2 * 30°                     => 60°
+
 # rankine
 100 f to ra                 => 559.67°R
 0 k to rankine              => 0°R

@@ -13,6 +13,7 @@ struct Dimension {
   std::int8_t currency = 0;
   std::int8_t data = 0;
   std::int8_t temperature = 0;
+  std::int8_t angle = 0;
 
   auto operator<=>(const Dimension &) const = default;
 };
@@ -32,6 +33,7 @@ inline constexpr const char *ENERGY = "energy";
 inline constexpr const char *POWER = "power";
 inline constexpr const char *FREQUENCY = "frequency";
 inline constexpr const char *CURRENCY = "currency";
+inline constexpr const char *ANGLE = "angle";
 } // namespace dimensions
 
 // not about affine units, which are a property of the unit rather than its
@@ -64,6 +66,7 @@ inline constexpr const char *DEGREE = "degree";
 inline constexpr const char *SI = "si";
 inline constexpr const char *DATA = "data";
 inline constexpr const char *CURRENCY = "currency";
+inline constexpr const char *ANGLE = "angle";
 } // namespace families
 
 struct UnitDef {
