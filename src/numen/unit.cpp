@@ -61,6 +61,14 @@ constexpr auto PREFIXES = std::to_array<Prefix>({
     {.name = "tebi", .symbol = "Ti", .multiplier = 1099511627776.0, .dataOnly = true},
 });
 
+// Mixed-case bit symbols must win over the case-insensitive byte aliases.
+// Keep the established lowercase shortcuts ("mb" = megabyte, "mbps" = megabit/s).
+bool isBitSymbol(std::string_view q) {
+  constexpr auto symbols =
+      std::to_array<std::string_view>({"Kb", "Mb", "Gb", "Tb", "Pb", "Kib", "Mib", "Gib", "Tib"});
+  return std::ranges::contains(symbols, q);
+}
+
 std::string symbolOf(const UnitDef &def) { return def.symbol.empty() ? def.id : def.symbol; }
 std::string nameOf(const UnitDef &def) { return def.name.empty() ? def.id : def.name; }
 
@@ -259,6 +267,14 @@ std::vector<UnitDef> UnitDatabase::expandPrefixed(std::string_view q) const {
 }
 
 std::vector<UnitDef> UnitDatabase::findUnitCandidates(std::string_view q) const {
+  if (isBitSymbol(q)) {
+    auto bits = expandPrefixed(std::string{q} + "it");
+    for (auto &bit : bits) {
+      bit.symbol = q;
+    }
+    return bits;
+  }
+
   if (auto units = matchExact(q); !units.empty()) { return units; }
   if (auto units = expandPrefixed(q); !units.empty()) { return units; }
 
@@ -342,6 +358,20 @@ std::vector<CompoundUnit> UnitDatabase::findCompounds(std::string_view q) const 
       }
     }
     return compounds;
+  }
+
+  // Read the data symbol before the case-insensitive bandwidth aliases so
+  // MBps and Mbps have the same meanings as MB/s and Mb/s respectively.
+  if (q.size() >= 3 && equalsIgnoreCase(q.substr(q.size() - 2), "ps")) {
+    auto symbol = q.substr(0, q.size() - 2);
+    if (symbol.ends_with('B') || isBitSymbol(symbol)) {
+      auto data = findUnitCandidates(symbol);
+      if (!data.empty() && data.front().dimension == dimensions::DATA) {
+        auto rate = soleUnit(std::move(data.front()));
+        rate.terms.push_back(UnitTerm{.def = findUnit("second").value(), .exponent = -1});
+        return {std::move(rate)};
+      }
+    }
   }
 
   for (const auto &alias : units::compoundAliases()) {

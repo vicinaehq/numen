@@ -284,6 +284,19 @@ usd150k                      => $150,000
 100 mbps to MB/s            => 12.5MB/s
 1 gbps to mbps              => 1,000Mbit/s
 
+# Mixed-case data symbols distinguish bits from bytes with either rate spelling.
+10Mb/s                      => 10Mb/s
+10 MBps                     => 10MB/s
+10 Mbps                     => 10Mb/s
+10 MB/s                     => 10MB/s
+10Mb/s to MBps              => 1.25MB/s
+10 MBps to Mb/s             => 80Mb/s
+1 GBps to Mbps              => 8,000Mb/s
+8 Mibps to MiB/s            => 1MiB/s
+1 kBps to kbps              => 8kbit/s
+1 MB to Mb                  => 8Mb
+1 Mb to bytes               => 125,000B
+
 # derived SI composes from base units
 5 kg * 9.8 m/s^2 to N       => 49N
 5 N * 2 m to J              => 10J
