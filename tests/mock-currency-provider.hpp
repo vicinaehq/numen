@@ -25,6 +25,7 @@ public:
 private:
   std::map<std::string_view, double> m_rates{
       {"usd", 1.0},
+      {"aud", 1.5},
       {"eur", 0.9234567},
       {"gbp", 0.7891234},
       {"chf", 0.8712345},

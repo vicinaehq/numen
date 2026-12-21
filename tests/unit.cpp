@@ -195,7 +195,7 @@ TEST_CASE("a number renders its unit in conventional notation", "[unit]") {
 TEST_CASE("unit should tag any expression", "[unit]") {
   numen::Numen calc;
   {
-    auto res = calc.compute("5 * 2 + 10 usd");
+    auto res = calc.compute("5 * 2 + 10 usd", {.implicitCurrencyConversion = false});
     REQUIRE(res.has_value());
     REQUIRE(res->asNumber()->n == 20);
     REQUIRE(res->asNumber()->unit);

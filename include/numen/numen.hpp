@@ -295,17 +295,16 @@ struct EvalOptions {
   const tz::time_zone *timezone;
 
   /**
-   * If the expression is only a currency, it will automatically be
-   * converted to the locale currency.
-   * e.g if locale is set to fr_FR, "100 usd" will automatically convert
-   * to euro.
+   * Convert amounts and prices to the locale currency unless a target was
+   * requested. For example, in en_AU, "10 USD/gallon" becomes AUD/L.
    */
   bool implicitCurrencyConversion = true;
 
   bool implicitTimezoneConversion = true;
 
   /**
-   * Units that declare an implicit target convert to it when they are the
+   * Use implicit unit targets. For localized prices outside the US, this
+   * also converts per-gallon prices to per-litre prices.
    */
   bool implicitUnitConversion = true;
 

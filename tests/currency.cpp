@@ -53,18 +53,18 @@ TEST_CASE("a currency is not padded out to its minor units", "[currency]") {
 
   // the minor units cap the precision, they do not pad it: rendering money
   // properly is the caller's job, and half of the convention reads worse than none
-  CHECK(calc.evaluate("1 usd") == "$1");
-  CHECK(calc.evaluate("0.9 usd") == "$0.9");
-  CHECK(calc.evaluate("1 usd / 2") == "$0.5");
+  CHECK(calc.evaluate("1 usd", test::frozenConfig()) == "$1");
+  CHECK(calc.evaluate("0.9 usd", test::frozenConfig()) == "$0.9");
+  CHECK(calc.evaluate("1 usd / 2", test::frozenConfig()) == "$0.5");
   CHECK(calc.evaluate("1 km") == "1km");
 }
 
 TEST_CASE("a currency amount lands on its minor units even without a conversion", "[currency]") {
   auto calc = test::mockCalc();
 
-  CHECK(calc.evaluate("0.22392323090 usd") == "$0.22");
-  CHECK(calc.evaluate("10.005 usd") == "$10.01");
-  CHECK(calc.evaluate("1 usd / 3") == "$0.33");
+  CHECK(calc.evaluate("0.22392323090 usd", test::frozenConfig()) == "$0.22");
+  CHECK(calc.evaluate("10.005 usd", test::frozenConfig()) == "$10.01");
+  CHECK(calc.evaluate("1 usd / 3", test::frozenConfig()) == "$0.33");
 
   // jpy has no minor units at all
   numen::EvalOptions jp{.parseOptions{.locale = "ja_JP"}};
@@ -154,6 +154,35 @@ TEST_CASE("a rate applies inside a composed unit too", "[currency][compound]") {
   CHECK(numen::Numen{}.evaluate("100 usd / 2 hr to usd/hr") == "$50/h");
 
   CHECK_FALSE(calc.evaluate("100 usd / 2 hr to zzz/hr"));
+}
+
+TEST_CASE("prices localize like bare amounts unless the user pins a target", "[currency][compound]") {
+  auto calc = test::mockCalc();
+  numen::EvalOptions au{.parseOptions{.locale = "en_AU"}};
+  auto res = calc.compute("10USD / gallon", au);
+  REQUIRE(res);
+  CHECK(res->toString() == "A$3.962581/L");
+  REQUIRE(res->conversion);
+  CHECK(res->conversion->implicit);
+  auto units = res->conversion->as<numen::Number::Unit>();
+  REQUIRE(units);
+  REQUIRE(units->from);
+  CHECK(units->from->raw == "$/gal");
+  CHECK(units->to.raw == "A$/L");
+
+  CHECK(calc.evaluate("15 AUD/gal", au) == "A$3.962581/L");
+  CHECK(calc.evaluate("10 USD/h", au) == "A$15/h");
+  CHECK(calc.evaluate("5 USD/h + 5 USD/h", au) == "A$15/h");
+  CHECK(calc.evaluate("10 USD/gal to AUD/gal", au) == "A$15/gal");
+  CHECK(calc.evaluate("10 USD/gal to USD/L", au) == "$2.641721/L");
+  CHECK(calc.evaluate("15 AUD/gal", test::frozenConfig()) == "$10/gal");
+  CHECK(numen::Numen{}.evaluate("10 USD/gal", au) == "$10/gal");
+
+  au.implicitUnitConversion = false;
+  CHECK(calc.evaluate("10 USD/gal", au) == "A$15/gal");
+  au.implicitUnitConversion = true;
+  au.implicitCurrencyConversion = false;
+  CHECK(calc.evaluate("10 USD/gal", au) == "$10/gal");
 }
 
 TEST_CASE("currency with $ in the name should work (crypto tickers)", "[currency]") {

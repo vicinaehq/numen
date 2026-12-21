@@ -32,7 +32,7 @@ std::optional<std::string_view> currencyForRegion(std::string_view region) {
   return std::nullopt;
 }
 
-std::optional<std::string_view> currencyForLocale(std::string_view locale) {
+std::optional<std::string_view> regionForLocale(std::string_view locale) {
   if (auto pos = locale.find_first_of(".@"); pos != std::string_view::npos) {
     locale = locale.substr(0, pos);
   }
@@ -47,13 +47,17 @@ std::optional<std::string_view> currencyForLocale(std::string_view locale) {
     // the region subtag is the first 2-letter tag after the language;
     // 4-letter tags are scripts, 3-digit tags are UN M49 areas not present
     // in the table
-    if (!language && tag.size() == 2 && isAlpha(tag[0]) && isAlpha(tag[1])) { return currencyForRegion(tag); }
+    if (!language && tag.size() == 2 && isAlpha(tag[0]) && isAlpha(tag[1])) return tag;
 
     language = false;
     start = end + 1;
   }
 
   return std::nullopt;
+}
+
+std::optional<std::string_view> currencyForLocale(std::string_view locale) {
+  return regionForLocale(locale).and_then(currencyForRegion);
 }
 
 std::string monetaryLocale() {

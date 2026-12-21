@@ -248,13 +248,9 @@ public:
       return Computed{out};
     }
 
-    if (auto n = result.asNumber(); m_opts.implicitCurrencyConversion && n && n->unit && n->unit->def() &&
-                                    n->unit->def()->dimension == dimensions::CURRENCY &&
+    if (auto n = result.asNumber(); m_opts.implicitCurrencyConversion && n && n->unit && n->unit->resolved &&
                                     !result.explicitlyConverted) {
-      auto target = numen::currencyForLocale(m_opts.parseOptions.locale.value_or(numen::monetaryLocale()));
-      if (target && !equalsIgnoreCase(*target, n->unit->def()->id)) {
-        result = stampUnit(result, convertToUnit(n->n.toDouble(), n->unit->def()->id, *target), true);
-      }
+      if (auto converted = localizeCurrency(*n)) return stampUnit(result, *converted, true);
     }
 
     if (auto n = result.asNumber(); m_opts.implicitUnitConversion && n && n->unit && n->unit->def() &&
@@ -271,6 +267,45 @@ public:
   }
 
 private:
+  std::optional<Computed> localizeCurrency(const Num &n) const {
+    const auto &from = *n.unit->resolved;
+    auto currency = std::ranges::find_if(from.terms, [](const UnitTerm &term) {
+      return term.exponent == 1 && term.def.dimension == dimensions::CURRENCY;
+    });
+    if (currency == from.terms.end()) return std::nullopt;
+
+    const auto locale = m_opts.parseOptions.locale.value_or(monetaryLocale());
+    const auto region = regionForLocale(locale);
+    const auto code = region.and_then(currencyForRegion);
+    if (!code) return std::nullopt;
+
+    const bool changeCurrency = !equalsIgnoreCase(*code, currency->def.id);
+    if (from.sole()) {
+      if (!changeCurrency) return std::nullopt;
+      return convertToUnit(n.n.toDouble(), currency->def.id, *code);
+    }
+
+    auto target = from;
+    bool changed = false;
+    for (auto &term : target.terms) {
+      if (term.exponent == 1 && term.def.dimension == dimensions::CURRENCY && changeCurrency) {
+        auto local = m_db.findUnit(std::string{*code});
+        // A rate remains useful as written when exchange rates are unavailable.
+        if (!local || !m_db.factorOf(term.def) || !m_db.factorOf(*local)) return std::nullopt;
+        term.def = *local;
+        changed = true;
+      }
+      // Fuel prices are per litre outside the US. Leave other denominators alone.
+      if (m_opts.implicitUnitConversion && !equalsIgnoreCase(*region, "US") && term.exponent == -1 &&
+          (term.def.id == "gallon" || term.def.id == "ukgallon")) {
+        term.def = m_db.findUnit("liter").value();
+        changed = true;
+      }
+    }
+    if (!changed) return std::nullopt;
+    return convertCompound(n, std::move(target));
+  }
+
   DateTime nextOccurence(const Expression &target, DateTime dt) const {
     auto ds = std::get_if<DateString>(&target.data);
 
@@ -411,7 +446,7 @@ private:
     return CompoundUnit{std::move(terms)};
   }
 
-  Computed convertCompound(const Num &n, CompoundUnit target) const {
+  Computed convertCompound(const Num &n, CompoundUnit target, bool pinned = true) const {
     Num source = n;
     resolveToDefault(source);
     const auto &from = *source.unit->resolved;
@@ -437,7 +472,7 @@ private:
 
     return Computed{.value = Num{.n = Value{n.n.toDouble() * *ratio},
                                  .unit = Number::Unit{.raw = display, .resolved = std::move(target)}},
-                    .explicitlyConverted = true};
+                    .explicitlyConverted = pinned};
   }
 
   Computed convertToCompound(const Num &n, const NamedUnit &named) const {
@@ -482,9 +517,9 @@ private:
     const bool keepLhs = ca.hasStableFactor() && cb.hasStableFactor() && ca.factor() > cb.factor();
 
     if (keepLhs) {
-      rhs = convertCompound(*n2, ca);
+      rhs = convertCompound(*n2, ca, rhs.explicitlyConverted);
     } else {
-      lhs = convertCompound(*n1, cb);
+      lhs = convertCompound(*n1, cb, lhs.explicitlyConverted);
     }
   }
 
