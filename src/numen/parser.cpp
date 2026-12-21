@@ -526,6 +526,14 @@ std::optional<ParsedTime> Parser::parseTime(bool afterDate) {
 
   if (auto tok = m_lexer.peakAs<Lexer::String>(); tok && tok->data == "at") { m_lexer.next(); }
 
+  if (auto tok = m_lexer.peakAs<Lexer::String>()) {
+    const bool midnight = equalsIgnoreCase(tok->data, "midnight");
+    if (midnight || isInIgnoreCase(tok->data, std::initializer_list{"midday", "noon"})) {
+      m_lexer.next();
+      return ParsedTime{.hours = std::chrono::hours{midnight ? 0 : 12}};
+    }
+  }
+
   ParsedTime time;
 
   auto head = m_lexer.peakIf(Lexer::TokenType::Number);

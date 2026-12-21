@@ -67,6 +67,17 @@ TEST_CASE("12-hour clocks normalize midnight and noon", "[datetime][meridiem]") 
   test::assertExpr("12am Melbourne to UTC", "2026-01-17 13:00:00 (Etc/UTC)", config);
 }
 
+TEST_CASE("named times work wherever a clock time is accepted", "[datetime]") {
+  auto config = configAt({2026y, January, 18d});
+  config.parseOptions.strict = true;
+
+  test::assertExpr("midnight", "2026-01-18 00:00:00 (Etc/UTC)", config);
+  test::assertExpr("Midday Jan 12", "2026-01-12 12:00:00 (Etc/UTC)", config);
+  test::assertExpr("Jan 12 at midnight", "2026-01-12 00:00:00 (Etc/UTC)", config);
+  test::assertExpr("tomorrow at noon", "2026-01-19 12:00:00 (Etc/UTC)", config);
+  test::assertExpr("MIDNIGHT Melbourne to UTC", "2026-01-17 13:00:00 (Etc/UTC)", config);
+}
+
 TEST_CASE("day rounding uses the local timezone, not UTC") {
   auto config = configAt({2026y, January, 18d});
   config.timezone = test::zone("Europe/Moscow"); // UTC+3, no DST
