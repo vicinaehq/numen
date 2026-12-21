@@ -267,6 +267,22 @@ public:
   }
 
 private:
+  // Use familiar price bases rather than the nearest SI scale: groceries
+  // are priced per kilogram, road travel per kilometre, fabric per metre.
+  static const char *metricPriceUnit(const UnitTerm &term) {
+    const auto &unit = term.def;
+    if (unit.family != families::IMPERIAL || term.exponent >= 0) return nullptr;
+    if (unit.dimension == dimensions::LENGTH) {
+      if (unit.id == "mile" || unit.id == "nauticalmile") return "km";
+      return "meter";
+    }
+    if (term.exponent != -1) return nullptr;
+    if (unit.dimension == dimensions::VOLUME) return "liter";
+    if (unit.dimension == dimensions::MASS) return "kilogram";
+    if (unit.dimension == dimensions::AREA) return "hectare";
+    return nullptr;
+  }
+
   std::optional<Computed> localizeCurrency(const Num &n) const {
     const auto &from = *n.unit->resolved;
     auto currency = std::ranges::find_if(from.terms, [](const UnitTerm &term) {
@@ -295,11 +311,11 @@ private:
         term.def = *local;
         changed = true;
       }
-      // Fuel prices are per litre outside the US. Leave other denominators alone.
-      if (m_opts.implicitUnitConversion && !equalsIgnoreCase(*region, "US") && term.exponent == -1 &&
-          (term.def.id == "gallon" || term.def.id == "ukgallon")) {
-        term.def = m_db.findUnit("liter").value();
-        changed = true;
+      if (m_opts.implicitUnitConversion && !equalsIgnoreCase(*region, "US")) {
+        if (auto metric = metricPriceUnit(term)) {
+          term.def = m_db.findUnit(metric).value();
+          changed = true;
+        }
       }
     }
     if (!changed) return std::nullopt;

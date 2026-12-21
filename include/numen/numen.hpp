@@ -304,7 +304,7 @@ struct EvalOptions {
 
   /**
    * Use implicit unit targets. For localized prices outside the US, this
-   * also converts per-gallon prices to per-litre prices.
+   * also converts imperial weights, volumes, lengths and areas to metric.
    */
   bool implicitUnitConversion = true;
 

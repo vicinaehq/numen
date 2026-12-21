@@ -172,6 +172,13 @@ TEST_CASE("prices localize like bare amounts unless the user pins a target", "[c
 
   CHECK(calc.evaluate("15 AUD/gal", au) == "A$3.962581/L");
   CHECK(calc.evaluate("10 USD/h", au) == "A$15/h");
+  CHECK(calc.evaluate("10 USD/lb", au) == "A$33.069339/kg");
+  CHECK(calc.evaluate("10 USD/mile", au) == "A$9.320568/km");
+  CHECK(calc.evaluate("10 USD/ft", au) == "A$49.212598/m");
+  CHECK(calc.evaluate("10 USD/ft²", au) == "A$161.458656/m²");
+  CHECK(calc.evaluate("10 USD/acre", au) == "A$37.065807/ha");
+  CHECK(calc.evaluate("10 USD/g", au) == "A$15/g");
+  CHECK(calc.evaluate("10 USD/lb to AUD/lb", au) == "A$15/lb");
   CHECK(calc.evaluate("5 USD/h + 5 USD/h", au) == "A$15/h");
   CHECK(calc.evaluate("10 USD/gal to AUD/gal", au) == "A$15/gal");
   CHECK(calc.evaluate("10 USD/gal to USD/L", au) == "$2.641721/L");
