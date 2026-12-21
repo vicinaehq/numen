@@ -260,6 +260,9 @@ public:
     }
 
     if (auto n = result.asNumber(); n && !result.explicitlyConverted) {
+      if (m_opts.implicitUnitConversion && n->unit && n->unit->resolved) {
+        if (auto converted = localizeMeasurement(*n)) return stampUnit(result, *converted, true);
+      }
       if (auto d = foldToDuration(*n)) return Computed{.value = *d};
     }
 
@@ -267,20 +270,54 @@ public:
   }
 
 private:
-  // Use familiar price bases rather than the nearest SI scale: groceries
-  // are priced per kilogram, road travel per kilometre, fabric per metre.
-  static const char *metricPriceUnit(const UnitTerm &term) {
+  // Prefer familiar price bases (per kilogram or metre), but use smaller
+  // units for individual measurements such as ounces and inches.
+  static const char *metricUnit(const UnitTerm &term, bool price) {
     const auto &unit = term.def;
-    if (unit.family != families::IMPERIAL || term.exponent >= 0) return nullptr;
+    if (unit.family != families::IMPERIAL) return nullptr;
+    if (!price && term.exponent == 1) {
+      if (unit.id == "inch") return "cm";
+      if (unit.id == "ounce") return "gram";
+      if (unit.id == "fluidounce" || unit.id == "ukfluidounce" || unit.id == "teaspoon" ||
+          unit.id == "tablespoon")
+        return "mL";
+    }
     if (unit.dimension == dimensions::LENGTH) {
       if (unit.id == "mile" || unit.id == "nauticalmile") return "km";
       return "meter";
     }
-    if (term.exponent != -1) return nullptr;
+    if (std::abs(term.exponent) != 1) return nullptr;
     if (unit.dimension == dimensions::VOLUME) return "liter";
     if (unit.dimension == dimensions::MASS) return "kilogram";
     if (unit.dimension == dimensions::AREA) return "hectare";
     return nullptr;
+  }
+
+  std::optional<Computed> localizeMeasurement(const Num &n) const {
+    const auto &from = *n.unit->resolved;
+    if (!from.hasStableFactor()) return std::nullopt; // prices have their own conversion settings
+    const auto *sole = from.sole();
+    const bool fahrenheit = sole && sole->id == "fahrenheit";
+    if (!fahrenheit && std::ranges::none_of(from.terms, [](const UnitTerm &term) {
+          return term.def.family == families::IMPERIAL;
+        }))
+      return std::nullopt;
+
+    const auto locale = m_opts.parseOptions.locale.value_or(monetaryLocale());
+    auto region = regionForLocale(locale);
+    if (!region || equalsIgnoreCase(*region, "US")) return std::nullopt;
+    if (fahrenheit) return convertToUnit(n.n.toDouble(), sole->id, "celsius");
+
+    auto target = from;
+    bool changed = false;
+    for (auto &term : target.terms) {
+      if (auto metric = metricUnit(term, false)) {
+        term.def = m_db.findUnit(metric).value();
+        changed = true;
+      }
+    }
+    if (!changed) return std::nullopt;
+    return convertCompound(n, std::move(target));
   }
 
   std::optional<Computed> localizeCurrency(const Num &n) const {
@@ -312,7 +349,7 @@ private:
         changed = true;
       }
       if (m_opts.implicitUnitConversion && !equalsIgnoreCase(*region, "US")) {
-        if (auto metric = metricPriceUnit(term)) {
+        if (auto metric = metricUnit(term, true)) {
           term.def = m_db.findUnit(metric).value();
           changed = true;
         }

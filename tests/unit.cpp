@@ -271,6 +271,23 @@ TEST_CASE("inconvertible units should return an error", "[unit]") {
   }
 }
 
+TEST_CASE("measurements use local units unless a target is specified", "[unit]") {
+  numen::Numen calc;
+  numen::EvalOptions au{.parseOptions{.locale = "en_AU"}};
+  CHECK(calc.evaluate("100 miles", au) == "160.9344km");
+  CHECK(calc.evaluate("60 mph", au) == "96.56064km/h");
+  CHECK(calc.evaluate("60 mph * 30 min", au) == "48.28032km");
+  CHECK(calc.evaluate("1 inch", au) == "2.54cm");
+  CHECK(calc.evaluate("1 lb", au) == "0.453592kg");
+  CHECK(calc.evaluate("1 gallon", au) == "3.785412L");
+  CHECK(calc.evaluate("1 tsp", au) == "4.928922mL");
+  CHECK(calc.evaluate("68 °F", au) == "20°C");
+  CHECK(calc.evaluate("100 miles to feet", au) == "528,000ft");
+  CHECK(calc.evaluate("100 miles", {.parseOptions{.locale = "en_US"}}) == "100mi");
+  au.implicitUnitConversion = false;
+  CHECK(calc.evaluate("100 miles", au) == "100mi");
+}
+
 TEST_CASE("unit without number should assume a quantity of 1", "[unit]") {
   numen::Numen calc;
 

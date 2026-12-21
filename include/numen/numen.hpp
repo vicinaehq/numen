@@ -303,8 +303,8 @@ struct EvalOptions {
   bool implicitTimezoneConversion = true;
 
   /**
-   * Use implicit unit targets. For localized prices outside the US, this
-   * also converts imperial weights, volumes, lengths and areas to metric.
+   * Use implicit unit targets. Outside the US, convert imperial measurements
+   * and localized prices to metric units, and Fahrenheit to Celsius.
    */
   bool implicitUnitConversion = true;
 
