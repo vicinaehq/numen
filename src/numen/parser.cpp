@@ -106,7 +106,12 @@ constexpr bool isConstant(std::string_view v) {
   return std::ranges::any_of(CONSTANTS, [&](auto &&def) { return equalsIgnoreCase(def.name, v); });
 }
 
+bool isConversionOperator(std::string_view tok) {
+  return tok == "to" || tok == "in" || tok == "as" || tok == "->";
+}
+
 bool isOperatorToken(std::string_view tok) {
+  if (isConversionOperator(tok)) return true;
   return std::ranges::any_of(operators(), [&](auto &&op) { return std::ranges::contains(op.aliases, tok); });
 }
 
@@ -944,9 +949,15 @@ std::unique_ptr<Expression> Parser::parseTerm() {
       m_lexer.next();
     }
 
-    if (auto tok = m_lexer.peak();
-        tok && tok->type != Lexer::TokenType::Operator && tok->raw != "to" && tok->raw != "in") {
-      if (auto unit = parseUnit()) {
+    if (auto tok = m_lexer.peak(); tok && tok->type != Lexer::TokenType::Operator) {
+      if (isConversionOperator(tok->raw)) {
+        // Leave the operator for pratParse, before the generic suffix check
+        // can take "in" for inches. A trailing "(2 + 3) in" still means inches.
+        auto next = m_lexer.peak(1);
+        const bool hasTarget = next && next->type == Lexer::TokenType::String &&
+                               (next->raw == "in" || !isOperatorToken(next->raw));
+        if (tok->raw != "in" || hasTarget) return expr;
+      } else if (auto unit = parseUnit()) {
         if (!expr)
           expr = makeUnit(makeNumberExpr(1), unit.value());
         else
@@ -1072,7 +1083,7 @@ std::unique_ptr<Expression> Parser::pratParse(int minPrec) {
   auto left = parseTerm();
 
   while (auto tok = m_lexer.peak()) {
-    if (tok->raw == "to" || tok->raw == "in" || tok->raw == "->") {
+    if (isConversionOperator(tok->raw)) {
       if (minPrec > -1) break;
 
       m_lexer.next();
