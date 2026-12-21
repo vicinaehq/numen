@@ -64,8 +64,7 @@ constexpr auto PREFIXES = std::to_array<Prefix>({
 // Mixed-case bit symbols must win over the case-insensitive byte aliases.
 // Keep the established lowercase shortcuts ("mb" = megabyte, "mbps" = megabit/s).
 bool isBitSymbol(std::string_view q) {
-  constexpr auto symbols =
-      std::to_array<std::string_view>({"Kb", "Mb", "Gb", "Tb", "Pb", "Kib", "Mib", "Gib", "Tib"});
+  constexpr auto symbols = std::to_array<std::string_view>({"Kb", "Mb", "Gb", "Tb", "Pb"});
   return std::ranges::contains(symbols, q);
 }
 
@@ -267,6 +266,10 @@ std::vector<UnitDef> UnitDatabase::expandPrefixed(std::string_view q) const {
 }
 
 std::vector<UnitDef> UnitDatabase::findUnitCandidates(std::string_view q) const {
+  // IEC byte symbols require a capital B. Keep all-lowercase byte shortcuts.
+  constexpr auto ambiguous = std::to_array<std::string_view>({"Kib", "Mib", "Gib", "Tib"});
+  if (std::ranges::contains(ambiguous, q)) return {};
+
   if (isBitSymbol(q)) {
     auto bits = expandPrefixed(std::string{q} + "it");
     for (auto &bit : bits) {
