@@ -270,49 +270,43 @@ public:
   }
 
 private:
-  // Prefer familiar price bases (per kilogram or metre), but use smaller
-  // units for individual measurements such as ounces and inches.
-  static const char *metricUnit(const UnitTerm &term, bool price) {
-    const auto &unit = term.def;
-    if (unit.family != families::IMPERIAL) return nullptr;
-    if (!price && term.exponent == 1) {
-      if (unit.id == "inch") return "cm";
-      if (unit.id == "ounce") return "gram";
-      if (unit.id == "fluidounce" || unit.id == "ukfluidounce" || unit.id == "teaspoon" ||
-          unit.id == "tablespoon")
-        return "mL";
-    }
-    if (unit.dimension == dimensions::LENGTH) {
-      if (unit.id == "mile" || unit.id == "nauticalmile") return "km";
-      return "meter";
-    }
-    if (std::abs(term.exponent) != 1) return nullptr;
-    if (unit.dimension == dimensions::VOLUME) return "liter";
-    if (unit.dimension == dimensions::MASS) return "kilogram";
-    if (unit.dimension == dimensions::AREA) return "hectare";
-    return nullptr;
-  }
+  struct PreferredUnits {
+    const char *family;
+    const char *shortLength, *length, *distance, *area;
+    const char *smallMass, *mass, *smallVolume, *volume, *temperature;
 
-  static const char *localUnit(const UnitTerm &term, bool us, bool price) {
-    if (!us) return metricUnit(term, price);
-    const auto &unit = term.def;
-    if (unit.family != families::METRIC) return nullptr;
-    if (unit.dimension == dimensions::LENGTH) {
-      if (unit.factor == 1000) return "mile";
-      if (unit.factor == 1) return "foot";
-      if (unit.factor == 0.01 || unit.factor == 0.001) return "inch";
+    const char *target(const UnitTerm &term, bool price) const {
+      const auto &u = term.def;
+      if (u.family == family) return nullptr;
+      auto matches = [&](std::initializer_list<std::string_view> ids) {
+        return std::ranges::contains(ids, u.id);
+      };
+      if (u.symbol == "km" || matches({"mile", "nauticalmile"})) return distance;
+      if (u.symbol == "mm" || u.symbol == "cm") return shortLength;
+      if (u.id == "inch") return price || term.exponent != 1 ? length : shortLength;
+      if (matches({"meter", "foot", "yard", "fathom", "furlong", "hand", "thou", "rackunit"})) return length;
+      if (std::abs(term.exponent) != 1) return nullptr;
+      if (matches({"acre", "hectare"})) return area;
+      // Prefer grocery price bases over small individual measures.
+      if (matches({"gram", "ounce"})) return price ? mass : smallMass;
+      if (u.symbol == "kg" || matches({"pound", "stone", "grain", "dram", "slug", "shortton", "longton"}))
+        return mass;
+      if (u.symbol == "mL" || matches({"fluidounce", "ukfluidounce", "teaspoon", "tablespoon"}))
+        return price ? volume : smallVolume;
+      if (matches({"liter", "gallon", "quart", "pint", "cup", "gill", "barrel", "bushel", "ukgallon",
+                   "ukquart", "ukpint"}))
+        return volume;
+      return nullptr;
     }
-    if (std::abs(term.exponent) != 1) return nullptr;
-    if (unit.id == "hectare") return "acre";
-    if (unit.dimension == dimensions::MASS) {
-      if (unit.factor == 1000 || (price && unit.id == "gram")) return "pound";
-      if (unit.id == "gram") return "ounce";
-    }
-    if (unit.dimension == dimensions::VOLUME) {
-      if (unit.id == "liter") return "gallon";
-      if (unit.symbol == "mL") return "fluidounce";
-    }
-    return nullptr;
+  };
+
+  static const PreferredUnits &preferredUnits(std::string_view region) {
+    static constexpr PreferredUnits metric{families::METRIC, "cm",       "meter", "km",    "hectare",
+                                           "gram",           "kilogram", "mL",    "liter", "celsius"};
+    static constexpr PreferredUnits customary{
+        families::IMPERIAL, "inch",   "foot",      "mile", "acre", "ounce", "pound",
+        "fluidounce",       "gallon", "fahrenheit"};
+    return equalsIgnoreCase(region, "US") ? customary : metric;
   }
 
   std::optional<Computed> localizeMeasurement(const Num &n) const {
@@ -322,21 +316,12 @@ private:
     const auto locale = m_opts.parseOptions.locale.value_or(monetaryLocale());
     auto region = regionForLocale(locale);
     if (!region) return std::nullopt;
-    const bool us = equalsIgnoreCase(*region, "US");
-    if (sole && sole->id == (us ? "celsius" : "fahrenheit")) {
-      return convertToUnit(n.n.toDouble(), sole->id, us ? "fahrenheit" : "celsius");
+    const auto &units = preferredUnits(*region);
+    if (sole && (sole->id == "celsius" || sole->id == "fahrenheit") && sole->id != units.temperature) {
+      return convertToUnit(n.n.toDouble(), sole->id, units.temperature);
     }
 
-    auto target = from;
-    bool changed = false;
-    for (auto &term : target.terms) {
-      if (auto local = localUnit(term, us, false)) {
-        term.def = m_db.findUnit(local).value();
-        changed = true;
-      }
-    }
-    if (!changed) return std::nullopt;
-    return convertCompound(n, std::move(target));
+    return localizeTerms(n, units);
   }
 
   std::optional<Computed> localizeCurrency(const Num &n) const {
@@ -357,10 +342,16 @@ private:
       return convertToUnit(n.n.toDouble(), currency->def.id, *code);
     }
 
-    auto target = from;
+    return localizeTerms(n, preferredUnits(*region), code);
+  }
+
+  std::optional<Computed> localizeTerms(const Num &n, const PreferredUnits &units,
+                                        std::optional<std::string_view> code = std::nullopt) const {
+    auto target = *n.unit->resolved;
     bool changed = false;
     for (auto &term : target.terms) {
-      if (term.exponent == 1 && term.def.dimension == dimensions::CURRENCY && changeCurrency) {
+      if (code && term.exponent == 1 && term.def.dimension == dimensions::CURRENCY &&
+          !equalsIgnoreCase(*code, term.def.id)) {
         auto local = m_db.findUnit(std::string{*code});
         // A rate remains useful as written when exchange rates are unavailable.
         if (!local || !m_db.factorOf(term.def) || !m_db.factorOf(*local)) return std::nullopt;
@@ -368,7 +359,7 @@ private:
         changed = true;
       }
       if (m_opts.implicitUnitConversion) {
-        if (auto local = localUnit(term, equalsIgnoreCase(*region, "US"), true)) {
+        if (auto local = units.target(term, code.has_value())) {
           term.def = m_db.findUnit(local).value();
           changed = true;
         }
