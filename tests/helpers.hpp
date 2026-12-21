@@ -39,8 +39,8 @@ inline const numen::EvalOptions &frozenConfig() {
     return numen::EvalOptions{
         .parseOptions =
             {
-                // without this the ambient locale decides whether currencies auto-convert
-                .locale = "en_US",
+                // No region: keep the units under test independent of the host.
+                .locale = "C",
             },
         .now = std::chrono::sys_days(now),
         .timezone = test::zone("UTC"),

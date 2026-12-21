@@ -293,26 +293,45 @@ private:
     return nullptr;
   }
 
+  static const char *localUnit(const UnitTerm &term, bool us, bool price) {
+    if (!us) return metricUnit(term, price);
+    const auto &unit = term.def;
+    if (unit.family != families::METRIC) return nullptr;
+    if (unit.dimension == dimensions::LENGTH) {
+      if (unit.factor == 1000) return "mile";
+      if (unit.factor == 1) return "foot";
+      if (unit.factor == 0.01 || unit.factor == 0.001) return "inch";
+    }
+    if (std::abs(term.exponent) != 1) return nullptr;
+    if (unit.id == "hectare") return "acre";
+    if (unit.dimension == dimensions::MASS) {
+      if (unit.factor == 1000 || (price && unit.id == "gram")) return "pound";
+      if (unit.id == "gram") return "ounce";
+    }
+    if (unit.dimension == dimensions::VOLUME) {
+      if (unit.id == "liter") return "gallon";
+      if (unit.symbol == "mL") return "fluidounce";
+    }
+    return nullptr;
+  }
+
   std::optional<Computed> localizeMeasurement(const Num &n) const {
     const auto &from = *n.unit->resolved;
     if (!from.hasStableFactor()) return std::nullopt; // prices have their own conversion settings
     const auto *sole = from.sole();
-    const bool fahrenheit = sole && sole->id == "fahrenheit";
-    if (!fahrenheit && std::ranges::none_of(from.terms, [](const UnitTerm &term) {
-          return term.def.family == families::IMPERIAL;
-        }))
-      return std::nullopt;
-
     const auto locale = m_opts.parseOptions.locale.value_or(monetaryLocale());
     auto region = regionForLocale(locale);
-    if (!region || equalsIgnoreCase(*region, "US")) return std::nullopt;
-    if (fahrenheit) return convertToUnit(n.n.toDouble(), sole->id, "celsius");
+    if (!region) return std::nullopt;
+    const bool us = equalsIgnoreCase(*region, "US");
+    if (sole && sole->id == (us ? "celsius" : "fahrenheit")) {
+      return convertToUnit(n.n.toDouble(), sole->id, us ? "fahrenheit" : "celsius");
+    }
 
     auto target = from;
     bool changed = false;
     for (auto &term : target.terms) {
-      if (auto metric = metricUnit(term, false)) {
-        term.def = m_db.findUnit(metric).value();
+      if (auto local = localUnit(term, us, false)) {
+        term.def = m_db.findUnit(local).value();
         changed = true;
       }
     }
@@ -348,9 +367,9 @@ private:
         term.def = *local;
         changed = true;
       }
-      if (m_opts.implicitUnitConversion && !equalsIgnoreCase(*region, "US")) {
-        if (auto metric = metricUnit(term, true)) {
-          term.def = m_db.findUnit(metric).value();
+      if (m_opts.implicitUnitConversion) {
+        if (auto local = localUnit(term, equalsIgnoreCase(*region, "US"), true)) {
+          term.def = m_db.findUnit(local).value();
           changed = true;
         }
       }

@@ -56,7 +56,7 @@ TEST_CASE("a currency is not padded out to its minor units", "[currency]") {
   CHECK(calc.evaluate("1 usd", test::frozenConfig()) == "$1");
   CHECK(calc.evaluate("0.9 usd", test::frozenConfig()) == "$0.9");
   CHECK(calc.evaluate("1 usd / 2", test::frozenConfig()) == "$0.5");
-  CHECK(calc.evaluate("1 km") == "1km");
+  CHECK(calc.evaluate("1 km", test::frozenConfig()) == "1km");
 }
 
 TEST_CASE("a currency amount lands on its minor units even without a conversion", "[currency]") {
@@ -72,7 +72,7 @@ TEST_CASE("a currency amount lands on its minor units even without a conversion"
   CHECK(calc.evaluate("1234.7 jpy", jp) == "¥1,235");
 
   // a plain unit is untouched by any of this
-  CHECK(calc.evaluate("1 km / 3") == "0.333333km");
+  CHECK(calc.evaluate("1 km / 3", test::frozenConfig()) == "0.333333km");
 }
 
 TEST_CASE("minor units are declared on the unit itself", "[currency]") {
@@ -182,7 +182,11 @@ TEST_CASE("prices localize like bare amounts unless the user pins a target", "[c
   CHECK(calc.evaluate("5 USD/h + 5 USD/h", au) == "A$15/h");
   CHECK(calc.evaluate("10 USD/gal to AUD/gal", au) == "A$15/gal");
   CHECK(calc.evaluate("10 USD/gal to USD/L", au) == "$2.641721/L");
-  CHECK(calc.evaluate("15 AUD/gal", test::frozenConfig()) == "$10/gal");
+  numen::EvalOptions us{.parseOptions{.locale = "en_US"}};
+  CHECK(calc.evaluate("15 AUD/gal", us) == "$10/gal");
+  CHECK(calc.evaluate("15 AUD/L", us) == "$37.854118/gal");
+  CHECK(calc.evaluate("15 AUD/kg", us) == "$4.535924/lb");
+  CHECK(calc.evaluate("15 AUD/km", us) == "$16.09344/mi");
   CHECK(numen::Numen{}.evaluate("10 USD/gal", au) == "$10/gal");
 
   au.implicitUnitConversion = false;

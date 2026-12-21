@@ -178,7 +178,7 @@ TEST_CASE("a number renders its unit in conventional notation", "[unit]") {
   numen::Numen calc;
 
   auto render = [&](std::string_view expr) {
-    auto res = calc.compute(expr, {.implicitCurrencyConversion = false});
+    auto res = calc.compute(expr, {.implicitCurrencyConversion = false, .implicitUnitConversion = false});
     REQUIRE(res);
     return res->toString();
   };
@@ -283,7 +283,17 @@ TEST_CASE("measurements use local units unless a target is specified", "[unit]")
   CHECK(calc.evaluate("1 tsp", au) == "4.928922mL");
   CHECK(calc.evaluate("68 °F", au) == "20°C");
   CHECK(calc.evaluate("100 miles to feet", au) == "528,000ft");
-  CHECK(calc.evaluate("100 miles", {.parseOptions{.locale = "en_US"}}) == "100mi");
+  numen::EvalOptions us{.parseOptions{.locale = "en_US"}};
+  CHECK(calc.evaluate("100 miles", us) == "100mi");
+  CHECK(calc.evaluate("100 km", us) == "62.137119mi");
+  CHECK(calc.evaluate("100 km/h", us) == "62.137119mi/h");
+  CHECK(calc.evaluate("1 litre", us) == "0.264172gal");
+  CHECK(calc.evaluate("1 kg", us) == "2.204623lb");
+  CHECK(calc.evaluate("2.54 cm", us) == "1in");
+  CHECK(calc.evaluate("20°C", us) == "68°F");
+  CHECK(calc.evaluate("1 km to m", us) == "1,000m");
+  us.implicitUnitConversion = false;
+  CHECK(calc.evaluate("100 km", us) == "100km");
   au.implicitUnitConversion = false;
   CHECK(calc.evaluate("100 miles", au) == "100mi");
 }
@@ -349,7 +359,7 @@ TEST_CASE("Unit should convert implicitly when in a binary expression", "[unit]"
   numen::Numen calc;
 
   {
-    auto res = calc.compute("1km + 100m");
+    auto res = calc.compute("1km + 100m", {.implicitUnitConversion = false});
     REQUIRE(res);
     REQUIRE(res->isNumber());
     // the larger of the two units decides, and 1 + 100/1000 is not exactly 1.1
