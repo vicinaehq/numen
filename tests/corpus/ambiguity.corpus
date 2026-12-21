@@ -44,6 +44,18 @@ Jan 2021                    => 2021-01-01 00:00:00 (Etc/UTC)
 
 # 'in' is a conversion operator between units, a unit name elsewhere
 1m in in                    => 39.370079in
+(1m) in in                  => 39.370079in
+(2 + 3) in                  => 5in
+(2 + 3) in to cm            => 12.7cm
+10m as inches               => 393.700787in
+(10m) as inches             => 393.700787in
+10 in as cm                 => 25.4cm
+pi as m                     => 3.141593m
+255 as hex                  => 0xff
+1h + 30 mins in seconds      => 5,400s
+(1h + 30 mins) in seconds    => 5,400s
+(1h + 30 mins) as seconds    => 5,400s
+(1h + 30 mins) to seconds    => 5,400s
 
 # adjacent digit + constant is implicit multiplication
 2pi                         => 6.283185
