@@ -102,6 +102,16 @@ bool isOrdinalSuffix(std::string_view s) {
   return isInIgnoreCase(s, std::initializer_list{"st", "rd", "nd", "th"});
 }
 
+// Returns the canonical op name for a scale postfix word (k, thousand, million, billion, trillion),
+// or std::nullopt if the token is not a scale postfix.
+std::optional<std::string_view> matchScalePostfix(std::string_view raw) {
+  if (equalsIgnoreCase(raw, "k") || equalsIgnoreCase(raw, "thousand")) return "k";
+  if (equalsIgnoreCase(raw, "million")) return "million";
+  if (equalsIgnoreCase(raw, "billion")) return "billion";
+  if (equalsIgnoreCase(raw, "trillion")) return "trillion";
+  return std::nullopt;
+}
+
 constexpr bool isConstant(std::string_view v) {
   return std::ranges::any_of(CONSTANTS, [&](auto &&def) { return equalsIgnoreCase(def.name, v); });
 }
@@ -202,9 +212,9 @@ std::optional<NamedUnit> Parser::parseUnit(bool validate) {
   if (auto num = m_lexer.peakAs<Lexer::Number>(); num && num->n >= 2 && num->n <= 3) {
     bool qualifies = true;
 
-    // the thousand shorthand 'k' should not directly follow the '2' or '3' otherwise we can't interpret it as
-    // an exponent
-    if (auto next = m_lexer.peak(1); next && equalsIgnoreCase(next->raw, "k")) { qualifies = false; }
+    // a scale postfix (k, thousand, million, ...) should not directly follow the '2' or '3'
+    // otherwise we can't interpret it as an exponent
+    if (auto next = m_lexer.peak(1); next && matchScalePostfix(next->raw)) { qualifies = false; }
 
     if (qualifies) {
       target.terms.front().exponent = num->n.to<int>();
@@ -947,9 +957,11 @@ std::unique_ptr<Expression> Parser::parseTerm() {
     m_lexer.next();
 
     // TODO: refactorize so that there is only one entrypoint for this
-    if (auto tok = m_lexer.peak(); tok && equalsIgnoreCase(tok->raw, "k") && expr) {
-      expr = std::make_unique<Expression>(PostfixExpression{.lhs = std::move(expr), .op = "k"});
-      m_lexer.next();
+    if (auto tok = m_lexer.peak(); tok && expr) {
+      if (auto op = matchScalePostfix(tok->raw)) {
+        expr = std::make_unique<Expression>(PostfixExpression{.lhs = std::move(expr), .op = *op});
+        m_lexer.next();
+      }
     }
 
     if (auto tok = m_lexer.peak();
@@ -1004,9 +1016,11 @@ std::unique_ptr<Expression> Parser::parseTerm() {
     }
   }
 
-  if (auto tok = m_lexer.peak(); tok && equalsIgnoreCase(tok->raw, "k") && expr) {
-    expr = std::make_unique<Expression>(PostfixExpression{.lhs = std::move(expr), .op = "k"});
-    m_lexer.next();
+  if (auto tok = m_lexer.peak(); tok && expr) {
+    if (auto op = matchScalePostfix(tok->raw)) {
+      expr = std::make_unique<Expression>(PostfixExpression{.lhs = std::move(expr), .op = *op});
+      m_lexer.next();
+    }
   }
 
   // unit can be found after any term.

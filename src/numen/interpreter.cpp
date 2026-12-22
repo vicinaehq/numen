@@ -197,7 +197,17 @@ public:
         return Computed{.value = std::string{value.data}};
       } else if constexpr (std::is_same_v<T, PostfixExpression>) {
         auto lhs = computeExpr(*value.lhs);
-        if (auto n = lhs.asNumber(); n && value.op == "k") { n->n = n->n.toDouble() * 1e3; }
+        if (auto n = lhs.asNumber()) {
+          if (value.op == "k") {
+            n->n = n->n.toDouble() * 1e3;
+          } else if (value.op == "million") {
+            n->n = n->n.toDouble() * 1e6;
+          } else if (value.op == "billion") {
+            n->n = n->n.toDouble() * 1e9;
+          } else if (value.op == "trillion") {
+            n->n = n->n.toDouble() * 1e12;
+          }
+        }
         return lhs;
       } else if constexpr (std::is_same_v<T, UnitExpression>) {
         const auto &ue = value;
