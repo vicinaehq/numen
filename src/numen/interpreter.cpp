@@ -560,8 +560,7 @@ private:
     }
   }
 
-  // nullopt once everything cancels, which is what makes "1 km / 100 m" plain
-  static std::optional<Number::Unit> composeUnits(const Num &n1, const Num &n2, int sign) {
+  Computed compose(Value value, const Num &n1, const Num &n2, int sign) const {
     std::vector<UnitTerm> terms;
 
     auto merge = [&](const Number::Unit &unit, int s) {
@@ -582,13 +581,31 @@ private:
     if (n1.unit) merge(*n1.unit, 1);
     if (n2.unit) merge(*n2.unit, sign);
 
+    // Exact matches have already cancelled. A remaining pair such as TB/GB
+    // contributes a scale, not a unit. Keep any unmatched powers as written.
+    for (auto &over : terms) {
+      if (over.exponent <= 0 || over.def.offset != 0) continue;
+      for (auto &under : terms) {
+        if (under.exponent >= 0 || under.def.offset != 0 || under.def.dimension != over.def.dimension) {
+          continue;
+        }
+        auto ratio = m_db.convert(1, over.def, under.def);
+        if (!ratio) throw std::runtime_error(ratio.error());
+        const int count = std::min<int>(over.exponent, -under.exponent);
+        value = value * Value{std::pow(*ratio, count)};
+        over.exponent = static_cast<std::int8_t>(over.exponent - count);
+        under.exponent = static_cast<std::int8_t>(under.exponent + count);
+        if (over.exponent == 0) break;
+      }
+    }
+
     std::erase_if(terms, [](const UnitTerm &term) { return term.exponent == 0; });
-    if (terms.empty()) return std::nullopt;
+    if (terms.empty()) return output(value, n1, n2, std::nullopt);
 
     validateTerms(terms);
 
     CompoundUnit compound{std::move(terms)};
-    return Number::Unit{.raw = compound.render(), .resolved = compound};
+    return output(value, n1, n2, Number::Unit{.raw = compound.render(), .resolved = std::move(compound)});
   }
 
   template <typename T, typename U = T> static void assertBinary(const Computed &lhs, const Computed &rhs) {
@@ -690,7 +707,7 @@ private:
     return output(n1->n - n2->n, *n1, *n2);
   }
 
-  static Computed multiply(const Computed &lhs, const Computed &rhs) {
+  Computed multiply(const Computed &lhs, const Computed &rhs) const {
     if (auto ops = getTypedOperands<Duration, Num>(lhs, rhs, true)) {
       auto [dur, n] = *ops;
       if (!n->unit) return Computed{.value = scaleDuration(*dur, n->n.toDouble())};
@@ -701,10 +718,10 @@ private:
     auto n1 = lhs.asNumber();
     auto n2 = rhs.asNumber();
 
-    return output(n1->n * n2->n, *n1, *n2, composeUnits(*n1, *n2, 1));
+    return compose(n1->n * n2->n, *n1, *n2, 1);
   }
 
-  static Computed div(const Computed &lhs, const Computed &rhs) {
+  Computed div(const Computed &lhs, const Computed &rhs) const {
     if (auto ops = getTypedOperands<Duration, Num>(lhs, rhs)) {
       auto [dur, n] = *ops;
       if (!n->unit) {
@@ -719,7 +736,7 @@ private:
     auto n1 = lhs.asNumber();
     auto n2 = rhs.asNumber();
 
-    return output(n1->n / n2->n, *n1, *n2, composeUnits(*n1, *n2, -1));
+    return compose(n1->n / n2->n, *n1, *n2, -1);
   }
 
   static Computed modulo(const Computed &lhs, const Computed &rhs) {

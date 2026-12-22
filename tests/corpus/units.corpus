@@ -91,6 +91,15 @@ max(1 km to m, 100)         => 1,000m
 1 km * 1 km / 1 km          => 1km
 100 km / 2 hr * 2 hr        => 100km
 
+# cancellation across scales carries the conversion factor into the value
+2TB / (80GB/20mins)         => 8 hr 20 min
+2TB / (80GB/20mins) to hours => 8.333333h
+60 km/h * 30 min            => 30km
+30 min * 60 km/h            => 30km
+36 km/h / (10 m/s)          => 1
+1 km² / 1 m                 => 1,000km
+1 m / 1 km²                 => 0.001/km
+
 # powers multiply the exponents
 2 m ^ 2                     => 4m²
 2 m ^ 3                     => 8m³
