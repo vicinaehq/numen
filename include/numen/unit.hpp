@@ -16,6 +16,16 @@ struct Dimension {
   std::int8_t angle = 0;
 
   auto operator<=>(const Dimension &) const = default;
+
+  Dimension negated() const {
+    return Dimension{.length = static_cast<std::int8_t>(-length),
+                     .mass = static_cast<std::int8_t>(-mass),
+                     .time = static_cast<std::int8_t>(-time),
+                     .currency = static_cast<std::int8_t>(-currency),
+                     .data = static_cast<std::int8_t>(-data),
+                     .temperature = static_cast<std::int8_t>(-temperature),
+                     .angle = static_cast<std::int8_t>(-angle)};
+  }
 };
 
 namespace dimensions {
@@ -103,6 +113,7 @@ struct CompoundUnit {
   std::vector<UnitTerm> terms;
 
   Dimension dimension() const;
+  CompoundUnit inverted() const;
 
   // meaningless unless hasStableFactor()
   double factor() const;

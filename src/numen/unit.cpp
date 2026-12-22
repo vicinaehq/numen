@@ -126,6 +126,15 @@ Dimension CompoundUnit::dimension() const {
   return d;
 }
 
+CompoundUnit CompoundUnit::inverted() const {
+  std::vector<UnitTerm> inv;
+  inv.reserve(terms.size());
+  for (const auto &term : terms) {
+    inv.push_back(UnitTerm{.def = term.def, .exponent = static_cast<std::int8_t>(-term.exponent)});
+  }
+  return CompoundUnit{std::move(inv)};
+}
+
 double CompoundUnit::factor() const {
   double f = 1;
   for (const auto &term : terms) {

@@ -352,3 +352,10 @@ usd150k                      => $150,000
 1 rem + 4 px                => 20px
 1 rem to em                 => 1em
 rem2k                       => 32,000px
+
+# auto-invert: rate to duration target flips to inverse rate
+1 million/day to second     => 11.574074/s
+1/day to second             => 0.000012/s
+60/h to minute              => 1/min
+5/km to m                   => 0.005/m
+1 million/day to hour       => 41,666.666667/h

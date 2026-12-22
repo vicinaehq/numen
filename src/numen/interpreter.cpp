@@ -434,7 +434,15 @@ private:
     }
 
     if (from.dimension() != target.dimension()) {
-      throw std::runtime_error(std::format("Incompatible units: {} to {}", from.render(), target.render()));
+      // Auto-invert: if the source is the exact inverse of the target dimension
+      // (e.g. "/day" vs "second"), flip the target's exponents and retry.
+      // Handles rate conversions like "1 million/day to second" → "?/s".
+      auto inv = target.inverted();
+      if (from.dimension() == inv.dimension()) {
+        target = std::move(inv);
+      } else {
+        throw std::runtime_error(std::format("Incompatible units: {} to {}", from.render(), target.render()));
+      }
     }
 
     validateTerms(from.terms);

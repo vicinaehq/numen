@@ -6,6 +6,11 @@ foo(1, 2)                   => !error Unknown function "foo"
 1m to 150                   => !error
 30° to m                    => !error
 
+# auto-invert only fires on exact dimensional inverses
+60 mph to second            => !error
+5 km to second              => !error
+1/day to meter              => !error
+
 # trig takes angles, hyperbolic functions take plain numbers
 sin(5 m)                    => !error
 sinh(30°)                   => !error
