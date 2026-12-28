@@ -51,6 +51,27 @@ pi1 km                      => 3.141593km
 # implicit conversion in binary expressions
 30min + 1hour               => 1 hr 30 min
 
+# a unit token after a unit-carrying expression means conversion, as if "to"
+# had been typed. this is the same rule Soulver uses.
+100 km m                    => 100,000m
+5 kg g                      => 5,000g
+1 hour min                  => 60min
+(2+3) m cm                  => 500cm
+(100 cm) m                  => 1m
+2 km m * 3                  => 6,000m
+
+# currency juxtaposition: money cannot be multiplied (RateOnly), so the only
+# reading is conversion. these need a provider, hence the error without one.
+100 usd eur                 => !error No conversion rate available for usd.
+
+# when the dimensions do not match, the conversion is refused
+10 m s                      => 600s
+1 km kg                     => !error Incompatible units: km (length) to kilogram (mass)
+
+# an explicit operator always wins over juxtaposition
+2 m * 3 s                   => 6m·s
+2 m + 3 m                   => 5m
+
 # currency: identity and same-currency arithmetic work without rates
 100 dollars                 => $100
 100 usd + 20 usd            => $120

@@ -964,9 +964,17 @@ std::unique_ptr<Expression> Parser::parseTerm() {
       }
     }
 
+    // if the group result already carries a unit, a following unit token means
+    // conversion — leave it for pratParse rather than overwriting the unit.
     if (auto tok = m_lexer.peak();
         tok && tok->type != Lexer::TokenType::Operator && tok->raw != "to" && tok->raw != "in") {
-      if (auto unit = parseUnit()) {
+      const bool leaveForConversion = expr && expr->is<UnitExpression>() &&
+                                      tok->type == Lexer::TokenType::String &&
+                                      !m_unitDb.findCompounds(tok->raw).empty();
+
+      if (leaveForConversion) {
+        // do nothing — pratParse handles the conversion
+      } else if (auto unit = parseUnit()) {
         if (!expr)
           expr = makeUnit(makeNumberExpr(1), unit.value());
         else
@@ -1023,12 +1031,16 @@ std::unique_ptr<Expression> Parser::parseTerm() {
     }
   }
 
-  // unit can be found after any term.
-  if (auto unit = parseUnit()) {
-    if (!expr)
-      expr = makeUnit(makeNumberExpr(1), unit.value());
-    else
-      expr = makeUnit(std::move(expr), unit.value());
+  // unit can be found after any term. if the term already carries a unit
+  // (from frontUnit or a previous attachment), leave the token for pratParse
+  // to treat as a conversion target rather than overwriting the unit.
+  if (!frontUnit && (!expr || !expr->is<UnitExpression>())) {
+    if (auto unit = parseUnit()) {
+      if (!expr)
+        expr = makeUnit(makeNumberExpr(1), unit.value());
+      else
+        expr = makeUnit(std::move(expr), unit.value());
+    }
   }
 
   if (frontUnit) {
@@ -1180,6 +1192,20 @@ std::unique_ptr<Expression> Parser::pratParse(int minPrec) {
           continue;
         } else if (tok->raw == "(") {
           left = makeBinExpr(std::move(left), pratParse(EXPONENT_PRECEDENCE), std::string{"*"});
+          continue;
+        }
+      }
+
+      // a unit token following a unit-carrying expression means conversion,
+      // as if "to" had been typed: "100 euro yen" is "100 euro to yen".
+      // only at the top precedence level, same as "to" — an inner pratParse
+      // breaks so the outer loop sees the token with the full left operand.
+      if (tok->type == Lexer::TokenType::String && left->is<UnitExpression>()) {
+        if (minPrec > -1) break;
+        if (auto unit = parseUnit()) {
+          ConversionExpression expr{.lhs = std::move(left)};
+          expr.target.unit = std::move(*unit);
+          left = std::make_unique<Expression>(std::move(expr));
           continue;
         }
       }
