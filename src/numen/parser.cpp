@@ -184,6 +184,9 @@ Parser::Parser(std::string_view data, const UnitDatabase &unitDb, const ParseOpt
 AST Parser::parse() {
   AST ast;
   ast.root = pratParse();
+  if (auto tok = m_lexer.peak(); m_opts.strict && tok) {
+    throw std::runtime_error(std::format("Unknown token: {}", tok->raw));
+  }
   return ast;
 }
 
